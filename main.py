@@ -906,45 +906,67 @@ class ShowCard(QFrame):
         super().__init__()
         self.setObjectName("showCard")
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumHeight(90)
+        self.setFixedWidth(340)
+        self.setMinimumHeight(160)
 
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(24, 18, 24, 18)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(10)
 
+        # ── TOP: icon + arrow ──
+        top_row = QHBoxLayout()
         icon = QLabel("🎬")
-        icon.setStyleSheet("font-size: 32px;")
-        icon.setFixedWidth(50)
-
-        info = QVBoxLayout()
-        name_lbl = QLabel(show_dir.name)
-        name_lbl.setObjectName("showName")
-
-        files = list(show_dir.glob("*.mp3")) + list(show_dir.glob("*.wav"))
-        count_lbl = QLabel(f"{len(files)} müzik")
-        count_lbl.setObjectName("showCount")
-
-        info.addWidget(name_lbl)
-        info.addWidget(count_lbl)
-
+        icon.setObjectName("showIcon")
         arrow = QLabel("→")
         arrow.setObjectName("showArrow")
+        top_row.addWidget(icon)
+        top_row.addStretch()
+        top_row.addWidget(arrow)
+        layout.addLayout(top_row)
 
-        layout.addWidget(icon)
-        layout.addLayout(info)
+        # ── SHOW NAME ──
+        name_lbl = QLabel(show_dir.name)
+        name_lbl.setObjectName("showName")
+        name_lbl.setWordWrap(True)
+        layout.addWidget(name_lbl)
+
+        # ── FILE COUNT ──
+        files = list(show_dir.glob("*.mp3")) + list(show_dir.glob("*.wav"))
+        count_lbl = QLabel(f"⏱ {len(files)} müzik dosyası")
+        count_lbl.setObjectName("showCount")
+        layout.addWidget(count_lbl)
+
         layout.addStretch()
-        layout.addWidget(arrow)
+
+        # ── OPEN BUTTON ──
+        open_btn = QPushButton("▶ Gösteriyi Aç")
+        open_btn.setObjectName("showOpenBtn")
+        open_btn.clicked.connect(lambda: open_callback(show_dir))
+        layout.addWidget(open_btn)
 
         self.mousePressEvent = lambda e: open_callback(show_dir)
+        self._apply_style()
+
+    def _apply_style(self):
+        self.setStyleSheet("""
+            #showCard {
+                background-color: #1b1f2a;
+                border-radius: 24px;
+                border: 2px solid #2b3245;
+            }
+        """)
 
     def enterEvent(self, e):
-        self.setProperty("hovered", True)
-        self.style().unpolish(self)
-        self.style().polish(self)
+        self.setStyleSheet("""
+            #showCard {
+                background-color: #1a2a1e;
+                border-radius: 24px;
+                border: 2px solid #22c55e;
+            }
+        """)
 
     def leaveEvent(self, e):
-        self.setProperty("hovered", False)
-        self.style().unpolish(self)
-        self.style().polish(self)
+        self._apply_style()
 
 
 # ─── ShowSelector ──────────────────────────────────────────────────────────────
@@ -952,92 +974,147 @@ class ShowSelector(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Reji — Gösteri Seç")
-        self.resize(720, 600)
+        self.resize(1200, 800)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        header = QWidget()
-        header.setObjectName("header")
-        header.setFixedHeight(140)
-        h_layout = QVBoxLayout(header)
-        h_layout.setContentsMargins(40, 28, 40, 20)
-        h_layout.setSpacing(4)
+        # ── TOP BAR ──
+        top_bar_widget = QWidget()
+        top_bar_widget.setObjectName("selectorTopBar")
+        top_bar_layout = QHBoxLayout(top_bar_widget)
+        top_bar_layout.setContentsMargins(36, 20, 36, 20)
 
-        brand = QLabel("🎭 REJI")
-        brand.setObjectName("brand")
-        tagline = QLabel("Sahne müzik yönetim sistemi")
-        tagline.setObjectName("tagline")
-
-        h_layout.addWidget(brand)
-        h_layout.addWidget(tagline)
-        root.addWidget(header)
-
-        body = QWidget()
-        body.setObjectName("body")
-        body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(40, 30, 40, 30)
-        body_layout.setSpacing(16)
-
-        top_bar = QHBoxLayout()
-        shows_title = QLabel("GÖSTERİLER")
-        shows_title.setObjectName("sectionTitle")
+        title = QLabel("🎭 REJI")
+        title.setObjectName("selectorTitle")
 
         self.create_btn = QPushButton("＋ Yeni Gösteri")
         self.create_btn.setObjectName("createBtn")
         self.create_btn.clicked.connect(self.create_show)
 
-        top_bar.addWidget(shows_title)
-        top_bar.addStretch()
-        top_bar.addWidget(self.create_btn)
-        body_layout.addLayout(top_bar)
+        top_bar_layout.addWidget(title)
+        top_bar_layout.addStretch()
+        top_bar_layout.addWidget(self.create_btn)
+        root.addWidget(top_bar_widget)
 
+        # ── SECTION LABEL ──
+        section_widget = QWidget()
+        section_widget.setObjectName("sectionWidget")
+        section_layout = QHBoxLayout(section_widget)
+        section_layout.setContentsMargins(36, 18, 36, 6)
+        section_lbl = QLabel("GÖSTERİLER")
+        section_lbl.setObjectName("sectionTitle")
+        section_layout.addWidget(section_lbl)
+        section_layout.addStretch()
+        root.addWidget(section_widget)
+
+        # ── SCROLL AREA with GRID ──
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setObjectName("showsScroll")
 
         self.shows_container = QWidget()
-        self.shows_layout = QVBoxLayout(self.shows_container)
-        self.shows_layout.setSpacing(10)
-        self.shows_layout.setContentsMargins(0, 0, 0, 0)
-        self.shows_layout.addStretch()
+        self.shows_container.setObjectName("showsContainer")
+        self.shows_grid = QGridLayout(self.shows_container)
+        self.shows_grid.setSpacing(20)
+        self.shows_grid.setContentsMargins(36, 16, 36, 36)
+        self.shows_grid.setAlignment(Qt.AlignTop | Qt.AlignLeft)
 
         scroll.setWidget(self.shows_container)
-        body_layout.addWidget(scroll)
-        root.addWidget(body)
+        root.addWidget(scroll)
 
         self.setStyleSheet("""
-            QWidget { background-color: #0a0c12; color: white; font-family: Segoe UI; }
-            #header {
-                background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #13111c,stop:1 #0d1220);
+            QWidget {
+                background-color: #0f1117;
+                color: white;
+                font-family: Segoe UI;
+            }
+            #selectorTopBar {
+                background-color: #0f1117;
                 border-bottom: 1px solid #1e2340;
             }
-            #brand { font-size: 38px; font-weight: 900; color: white; letter-spacing: 4px; }
-            #tagline { font-size: 13px; color: #6b7280; letter-spacing: 2px; font-weight: 600; }
-            #body { background-color: #0a0c12; }
-            #sectionTitle { font-size: 11px; font-weight: 900; color: #4b5563; letter-spacing: 3px; }
+            #selectorTitle {
+                font-size: 34px;
+                font-weight: 900;
+                color: white;
+                letter-spacing: 4px;
+            }
             #createBtn {
-                background: qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #6366f1,stop:1 #8b5cf6);
-                border: none; border-radius: 10px; padding: 10px 20px;
-                font-size: 14px; font-weight: 800; color: white;
+                background-color: #22c55e;
+                border: none;
+                border-radius: 12px;
+                padding: 14px 24px;
+                font-size: 15px;
+                font-weight: 900;
+                color: white;
             }
             #createBtn:hover {
-                background: qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #7c7ff5,stop:1 #9d6ef8);
+                background-color: #16a34a;
             }
-            #showsScroll { border: none; background: transparent; }
-            #showCard { background-color: #12151f; border: 1px solid #1e2340; border-radius: 16px; }
-            #showCard:hover { background-color: #181c2c; border: 1px solid #3b4170; }
-            #showName { font-size: 17px; font-weight: 800; color: white; }
-            #showCount { font-size: 12px; color: #6b7280; font-weight: 600; }
-            #showArrow { font-size: 22px; color: #4b5563; font-weight: 900; }
+            #sectionWidget {
+                background-color: #0f1117;
+            }
+            #sectionTitle {
+                font-size: 11px;
+                font-weight: 900;
+                color: #4b5563;
+                letter-spacing: 3px;
+            }
+            #showsScroll {
+                border: none;
+                background: transparent;
+            }
+            #showsContainer {
+                background-color: #0f1117;
+            }
+            #showCard {
+                background-color: #1b1f2a;
+                border-radius: 24px;
+                border: 2px solid #2b3245;
+            }
+            #showIcon {
+                font-size: 32px;
+            }
+            #showName {
+                font-size: 20px;
+                font-weight: 900;
+                color: white;
+            }
+            #showCount {
+                font-size: 13px;
+                color: #9ca3af;
+                font-weight: 700;
+            }
+            #showArrow {
+                font-size: 22px;
+                color: #4b5563;
+                font-weight: 900;
+            }
+            #showOpenBtn {
+                background-color: #2563eb;
+                border: none;
+                border-radius: 12px;
+                padding: 12px;
+                font-size: 14px;
+                font-weight: 900;
+                color: white;
+            }
+            #showOpenBtn:hover {
+                background-color: #3b7ef5;
+            }
+            QScrollArea {
+                border: none;
+            }
         """)
 
         self.load_shows()
 
+    COLS = 3
+
     def load_shows(self):
-        while self.shows_layout.count() > 1:
-            item = self.shows_layout.takeAt(0)
+        while self.shows_grid.count():
+            item = self.shows_grid.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
 
@@ -1047,11 +1124,13 @@ class ShowSelector(QWidget):
             empty = QLabel("Henüz gösteri yok. Yeni bir gösteri oluşturun.")
             empty.setStyleSheet("color: #4b5563; font-size: 14px; padding: 20px;")
             empty.setAlignment(Qt.AlignCenter)
-            self.shows_layout.insertWidget(0, empty)
+            self.shows_grid.addWidget(empty, 0, 0, 1, self.COLS)
         else:
             for i, show in enumerate(shows):
                 card = ShowCard(show, self.open_show)
-                self.shows_layout.insertWidget(i, card)
+                row = i // self.COLS
+                col = i % self.COLS
+                self.shows_grid.addWidget(card, row, col)
 
     def create_show(self):
         name, ok = QInputDialog.getText(self, "Gösteri Oluştur", "Gösteri Adı:")
